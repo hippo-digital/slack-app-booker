@@ -1,6 +1,7 @@
 [tools]
 go = "1.27"
 opentofu = "1.13"
+aws-cli = "latest"
 
 [tasks.test]
 description = "Run all Go unit tests with race detector"

@@ -3,9 +3,10 @@ bin/
 dist/
 bootstrap
 
-# Local environment secrets
+# Local environment secrets & mise overrides
 .env
 .env.*
+.mise.local.toml
 
 # OpenTofu / Terraform
 infra/.terraform/

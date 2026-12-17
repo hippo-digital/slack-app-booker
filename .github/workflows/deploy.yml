@@ -1,0 +1,88 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  id-token: write
+  contents: read
+  pull-requests: write
+
+env:
+  AWS_REGION: eu-west-2
+
+jobs:
+  test_and_deploy:
+    name: Test, Plan & Deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Setup toolchain with mise
+        uses: jdx/mise-action@v4
+        with:
+          install: true
+
+      - name: Run Go vet & tests
+        run: |
+          go vet ./...
+          go test -race ./...
+
+      - name: Build ARM64 Lambda package
+        run: mise run build-lambda
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6.1.0
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: OpenTofu Init & Validate
+        run: |
+          tofu -chdir=infra init
+          tofu -chdir=infra validate
+
+      - name: OpenTofu Plan (PR)
+        if: github.event_name == 'pull_request'
+        id: plan
+        run: |
+          tofu -chdir=infra plan \
+            -var="slack_team_id=${{ vars.SLACK_TEAM_ID }}" \
+            -no-color -out=tfplan > plan.txt
+        continue-on-error: true
+
+      - name: Comment Plan on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v9
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const fs = require('fs');
+            const plan = fs.readFileSync('plan.txt', 'utf8');
+            const truncated = plan.length > 65000
+              ? plan.substring(0, 65000) + '\n\n... Plan truncated ...'
+              : plan;
+            const body = `#### OpenTofu Plan (\`${{ steps.plan.outcome }}\`)\n\n<details><summary>Show Plan</summary>\n\n\`\`\`text\n${truncated}\n\`\`\`\n\n</details>`;
+            await github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body,
+            });
+
+      - name: Fail if Plan failed
+        if: github.event_name == 'pull_request' && steps.plan.outcome == 'failure'
+        run: exit 1
+
+      - name: OpenTofu Apply (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          tofu -chdir=infra apply \
+            -var="slack_team_id=${{ vars.SLACK_TEAM_ID }}" \
+            -auto-approve
