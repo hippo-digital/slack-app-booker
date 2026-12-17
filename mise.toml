@@ -1,0 +1,41 @@
+[tools]
+go = "1.27"
+opentofu = "1.13"
+
+[tasks.test]
+description = "Run all Go unit tests with race detector"
+run = "go test -race -v ./..."
+
+[tasks.vet]
+description = "Run go vet across the repo"
+run = "go vet ./..."
+
+[tasks.fmt]
+description = "Format all Go source files"
+run = "gofmt -w ."
+
+[tasks.build]
+description = "Build local booker binary"
+run = "mkdir -p bin && go build -o bin/booker ./cmd/booker"
+
+[tasks.build-lambda]
+description = "Build ARM64 Linux Lambda bootstrap binary and zip archive"
+run = """
+mkdir -p dist
+GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -tags lambda.norpc -ldflags="-s -w" -o dist/bootstrap ./cmd/booker
+(cd dist && zip -q -j booker-lambda.zip bootstrap)
+"""
+
+[tasks.run]
+description = "Run booker HTTP server locally (in-memory store by default)"
+run = "go run ./cmd/booker"
+
+[tasks.tofu-plan]
+description = "Run OpenTofu plan in infra/"
+dir = "infra"
+run = "tofu plan"
+
+[tasks.tofu-apply]
+description = "Run OpenTofu apply in infra/"
+dir = "infra"
+run = "tofu apply"
