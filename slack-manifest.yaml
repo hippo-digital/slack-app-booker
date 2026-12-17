@@ -1,0 +1,27 @@
+display_information:
+  name: Booker
+  description: Lightweight interview booking, listing, and outcome tracking bot
+  background_color: "#1f2937"
+
+features:
+  bot_user:
+    display_name: Booker
+    always_online: false
+  slash_commands:
+    - command: /booker
+      url: https://REPLACE_WITH_TOFU_OUTPUT_SLACK_COMMAND_URL
+      description: Book, list, cancel, and track interviews
+      usage_hint: "@alice @bob JD 2026-12-20T14:00 | list | remove <id> | outcome <id> <result> | stats"
+      should_escape: true
+
+oauth_config:
+  scopes:
+    bot:
+      - commands
+      - files:write
+      - im:write
+
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
